@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>NAGI FM — 黒猫と旅する、風景ラジオ</title>
+  <meta name="description" content="夕暮れの海辺から星降る湖まで。6つの風景を黒猫と旅しながら、オリジナルのローファイ音楽に波音や雨音を重ねて聴けるウェブラジオです。">
+  <meta name="theme-color" content="#151329">
+  <meta property="og:title" content="NAGI FM — 黒猫と旅する、風景ラジオ">
+  <meta property="og:description" content="好きな景色にチューニング。6つの風景と音楽に、自分だけの環境音を重ねよう。">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="./assets/coast.webp">
+  <link rel="icon" href="./assets/radio.svg" type="image/svg+xml">
+  <link rel="preload" as="font" href="./assets/scene.woff" type="font/woff" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./audio.js"></script>
+  <script defer src="./weather.js"></script>
+  <script defer src="./radio.js"></script>
+</head>
+<body>
+  <div class="landscape" id="landscape">
+    <div id="art">
+      <div id="pictures"></div>
+      <canvas id="weather" aria-hidden="true"></canvas>
+      <button id="cat" aria-label="黒猫をなでる"></button>
+    </div>
+  </div>
+  <div class="shade"></div>
+  <header class="top wrap">
+    <h1><img src="./assets/radio.svg" class="logo" alt=""><img class="wordmark" src="./assets/wordmark.svg" alt="NAGI FM"></h1>
+    <div class="tools">
+      <button class="glass" id="ambient" aria-label="環境音" aria-controls="mixer" aria-expanded="false">
+        <span data-icon="sliders"></span><span class="tool-label">環境音</span>
+      </button>
+      <button class="glass" id="timer" aria-label="タイマー" aria-controls="sleeper" aria-expanded="false">
+        <span data-icon="timer"></span><span id="time-label" class="tool-label">タイマー</span>
+      </button>
+      <button class="glass round" id="expand" aria-label="全画面で風景を楽しむ" title="全画面で風景を楽しむ (F)" data-icon="expand"></button>
+    </div>
+  </header>
+
+  <main class="deck wrap">
+    <section class="player" aria-label="ラジオプレーヤー">
+      <div class="info" aria-live="polite" aria-atomic="true">
+        <div class="channel">
+          <span class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          <span id="number"></span>
+          <span class="line"></span>
+          <span id="genre"></span>
+        </div>
+        <h2 id="station"></h2>
+      </div>
+      <div class="transport">
+        <button id="prev" data-icon="previous" aria-label="前のチャンネル" title="前のチャンネル (←)"></button>
+        <button id="play" data-icon="play" aria-label="再生" title="再生 (スペース)"></button>
+        <button id="next" data-icon="next" aria-label="次のチャンネル" title="次のチャンネル (→)"></button>
+      </div>
+      <div class="utilities">
+        <div class="volume-box">
+          <button id="mute" data-icon="volume" aria-label="ミュート" title="ミュート (M)"></button>
+          <input id="volume" type="range" min="0" max="100" step="1" value="70" aria-label="音量">
+        </div>
+        <i class="divider"></i>
+        <button id="share" data-icon="share" aria-label="シェア" title="このチャンネルをシェア" aria-haspopup="dialog"></button>
+      </div>
+    </section>
+    <nav id="channels" aria-label="チャンネル一覧"></nav>
+  </main>
+
+  <section class="panel mixer" id="mixer" aria-label="環境音" hidden>
+    <div class="heading">
+      <h2>環境音</h2>
+      <button data-close data-icon="close" aria-label="閉じる"></button>
+    </div>
+    <div id="sounds"></div>
+    <div class="foot">
+      <button id="reset">初期設定に戻す</button>
+      <button id="quiet">すべてオフ</button>
+    </div>
+  </section>
+
+  <section class="panel" id="sleeper" aria-label="スリープタイマー" hidden>
+    <div class="heading">
+      <h2>スリープタイマー</h2>
+      <button data-close data-icon="close" aria-label="閉じる"></button>
+    </div>
+    <p id="timer-message">指定した時間が経つと再生を停止します。</p>
+    <div class="presets">
+      <button data-min="10">10分</button><button data-min="15">15分</button><button data-min="25">25分</button>
+      <button data-min="30">30分</button><button data-min="45">45分</button><button data-min="60">60分</button>
+    </div>
+    <form id="custom">
+      <label><input type="number" min="1" max="360" placeholder="1〜360" required inputmode="numeric" aria-label="時間を指定（分）"> 分</label>
+      <button class="action">開始</button>
+    </form>
+    <button id="stop-timer" hidden>タイマーを解除</button>
+  </section>
+
+  <button class="glass round" id="restore" aria-label="全画面を終了" title="全画面を終了 (Esc)" data-icon="shrink" hidden></button>
+
+  <dialog id="sharing" class="panel" aria-labelledby="share-title">
+    <div class="heading"><h2 id="share-title">チャンネルをシェア</h2>
+      <button data-close data-icon="close" aria-label="閉じる"></button>
+    </div>
+    <div class="share-preview"><img alt=""><strong></strong></div>
+    <p id="share-note">この風景と環境音の設定を一緒に送れます。</p>
+    <input id="link" readonly aria-label="シェア用リンク">
+    <div class="share-options">
+      <button id="copy" class="action"><span data-icon="copy"></span><span>リンクをコピー</span></button>
+      <button id="native" aria-label="ほかのアプリでシェア" data-icon="share" hidden></button>
+    </div>
+  </dialog>
+  <div id="toast" role="status"></div>
+  <noscript>このラジオを聴くには、JavaScriptを有効にしてください。</noscript>
+</body>
+</html>
