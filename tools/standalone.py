@@ -19,6 +19,8 @@ def bundle():
     html = (ROOT / "index.html").read_text(encoding="utf-8")
     html = re.sub(r'  <(?:meta property="og:image"|link rel="preload"|script defer)[^\n]*\n', "", html)
     css = (ROOT / "style.css").read_text(encoding="utf-8")
+    html = re.sub(r"\?v=\d+", "", html)
+    css = re.sub(r"\?v=\d+", "", css)
     html = html.replace('<link rel="stylesheet" href="./style.css">', f"<style>\n{css}</style>")
     for path in ASSETS.iterdir():
         if path.suffix in (".svg", ".woff"):
@@ -26,7 +28,7 @@ def bundle():
 
     gallery = {path.stem: data_url(path) for path in sorted(ASSETS.glob("*.webp"))}
     js = "\n".join((ROOT / f"{file}.js").read_text(encoding="utf-8")
-                   for file in ("audio", "weather", "radio"))
+                   for file in ("audio", "weather", "constellation", "radio"))
     js, count = re.subn(r"  const picture = [^\n]+",
                         f"  const images = {json.dumps(gallery)};\n"
                         "  const picture = (id, small = false) => images[id + (small ? '-small' : '')];", js)

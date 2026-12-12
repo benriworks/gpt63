@@ -77,6 +77,17 @@
         '.6-58.95 --.275-2 3-5.7-95 8-.65-3. .42-6-45 7-5.2-45 3--.25-3 1--.3-5.',
         '8-65.3-5 9--7.52. .39-7.5- 6-.3.1-3 46-.85.4 5--7-.9- 8-53-2.3 1----...'
       ]
+    },
+    {
+      bpm: 66, key: 63, scale: major, swing: 0, keys: 'pad', lead: 'celesta',
+      chords: [
+        [32, 55, 58, 60, 63], [39, 55, 58, 60, 65], [36, 55, 58, 63, 67], [34, 53, 58, 60, 63],
+        [32, 55, 58, 60, 63], [41, 56, 60, 63, 67], [31, 55, 58, 60, 63], [34, 53, 58, 60, 67]
+      ],
+      themes: [
+        '.3.56-8- 5---.32- 1--.356- --5.2--- ..358-a- 9--.865- 3---.1-3 2----...',
+        '8--6.5-3 .5-89--- a--.c-a- 9---5--. .358-65- 6---.32- 1-..358- --9-5---'
+      ]
     }
   ];
 
@@ -85,6 +96,13 @@
       seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
       return seed / 4294967296;
     };
+  }
+
+  // A paired fundamental with a bright, short-lived metallic strike.
+  function celesta(p, t) {
+    const body = .75 * sin(p) + .25 * sin(1.003 * p);
+    const tine = .26 * sin(2.008 * p) + .17 * sin(4.025 * p) + .11 * sin(5.72 * p);
+    return (body + tine * exp(-4 * t)) * Math.min(1, 145 * t) * exp(-1.09 * t);
   }
 
   // Build a little sample bank at middle C (bass two octaves down).
@@ -99,6 +117,9 @@
       const attack = Math.min(1, 220 * t);
       let s = 0;
       switch (name) {
+        case 'celesta':
+          s = celesta(p, t);
+          break;
         case 'rhodes':
           s = sin(p + .88 * exp(-5 * t) * sin(2 * p)) + .19 * sin(2.004 * p) * exp(-2.2 * t);
           s += .22 * sin(4.012 * p) * exp(-7 * t) + .065 * noise * exp(-120 * t);
@@ -178,7 +199,7 @@
       }
     }
 
-    const dreamy = id === 3, gentle = dreamy || id === 4;
+    const celestial = id === 6, dreamy = id === 3 || celestial, gentle = dreamy || id === 4;
     for (let bar = 0; bar < 32; bar++) {
       if (bar % 8 === 0) await new Promise(resolve => setTimeout(resolve, 0));
       const phrase = bar % 8;
@@ -197,13 +218,14 @@
         if (!dreamy && (i === 1 || i === 3)) hit('pad', note, at(0), 3.6, .055, i * 2);
       });
 
-      hit('bass', bass, at(0), stripped || dreamy ? 3.2 : 1.45, .275);
+      if (celestial) hit('pad', bass, at(0), 3.7, .18);
+      else hit('bass', bass, at(0), stripped || dreamy ? 3.2 : 1.45, .275);
       if (!stripped && !dreamy) {
         hit('bass', bass + (phrase % 2 ? 12 : 0), at(id === 5 ? 3 : 4), 1, .22);
         if (phrase % 2 || id === 5) hit('bass', chord[1] - 12, at(7), .37, .17);
       }
 
-      if (!stripped) {
+      if (!stripped && !celestial) {
         const pulse = gentle ? .68 : 1;
         const kicks = dreamy ? [0] : id === 5 ? [0, 3, 4, 6] : phrase % 2 ? [0, 4, 7] : [0, 3];
         kicks.forEach((step, j) => hit('kick', 60, at(step), .82, pulse * (j ? .39 : .51)));
@@ -235,7 +257,13 @@
           hit('vibes', note + 12, at(step) + .04, sustain, .048, 6);
         }
       }
-      if (section % 2 || stripped) {
+      if (celestial) {
+        const ripple = phrase % 2 ? [2, 1, 0, 1, 2, 3, 1] : [0, 1, 2, 3, 2, 1, 0];
+        ripple.forEach((i, j) => {
+          if (stripped && j % 2) return;
+          hit('vibes', chord[i] + 12, at(j < 4 ? j : j + 1), 1, .074, 1 + j);
+        });
+      } else if (section % 2 || stripped) {
         const notes = [0, 2, 3, 1];
         notes.forEach((i, j) => hit('pluck', chord[i] + 12, at(1 + 2 * j), .65, .054, 2 + j));
       }
@@ -333,12 +361,37 @@
     param.setTargetAtTime(target, now, speed);
   }
 
+  // E-flat pentatonic. Bake the echoes into each note so that a tap only
+  // needs one short-lived source, even during a continuous glissando.
+  const chimeNotes = [63, 65, 67, 70, 72, 75, 77, 79, 82, 84, 87];
+  function chimeBuffer(ctx, note) {
+    const delay = Math.round(rate * 30 / scores[6].bpm);
+    const buffer = ctx.createBuffer(2, 2 * rate + 2 * delay, rate);
+    const left = buffer.getChannelData(0), right = buffer.getChannelData(1);
+    const pitch = 440 * 2 ** ((note - 69) / 12);
+    for (let i = 0; i < 2 * rate; i++) {
+      const t = i / rate;
+      const s = .166 * celesta(tau * pitch * t, t * 2) * Math.min(1, (2 - t) * 7);
+      left[i] += s;
+      right[i] += s;
+      left[i + delay] += s * .26;
+      right[i + delay] += s * .1;
+      left[i + 2 * delay] += s * .045;
+      right[i + 2 * delay] += s * .13;
+    }
+    return buffer;
+  }
+
   class RadioAudio {
     constructor() {
       this.volume = .7;
       this.mix = {};
       this.fields = {};
       this.bank = {};
+      this.chimeBank = {};
+      this.voices = new Map();
+      this.lastChime = -1;
+      this.playing = false;
       this.revision = 0;
       this.queue = Promise.resolve();
     }
@@ -404,6 +457,7 @@
       if (song) {
         const previous = this.track;
         if (previous) {
+          this.releaseChimes();
           fade(previous.level.gain, 0, now, .082);
           previous.source.stop(now + .55);
         }
@@ -423,10 +477,48 @@
         this.track = { index, source, level };
       }
       fade(this.gate.gain, 1, now, .012);
+      this.playing = true;
+    }
+
+    chime(x) {
+      const ctx = this.ctx;
+      if (!this.playing || !this.volume || ctx?.state !== 'running') return;
+      const now = ctx.currentTime;
+      if (now - this.lastChime < .06) return;
+      this.lastChime = now;
+      if (this.voices.size >= 7) {
+        const [old, gain] = this.voices.entries().next().value;
+        fade(gain.gain, 0, now, .007);
+        old.stop(now + .045);
+        this.voices.delete(old);
+      }
+      const note = chimeNotes[Math.round(clamp(x) * (chimeNotes.length - 1))];
+      const source = ctx.createBufferSource(), level = ctx.createGain();
+      source.buffer = this.chimeBank[note] ||= chimeBuffer(ctx, note);
+      source.connect(level).connect(this.track.level);
+      this.voices.set(source, level);
+      source.onended = () => {
+        source.disconnect();
+        level.disconnect();
+        this.voices.delete(source);
+      };
+      source.start();
+    }
+
+    releaseChimes() {
+      const now = this.ctx.currentTime;
+      for (const [voice, level] of this.voices) {
+        fade(level.gain, 0, now, .015);
+        voice.stop(now + .1);
+      }
+      this.voices.clear();
+      this.lastChime = -1;
     }
 
     pause() {
       if (!this.ctx) return;
+      this.playing = false;
+      this.releaseChimes();
       ++this.revision;
       clearTimeout(this.sleep);
       fade(this.gate.gain, 0, this.ctx.currentTime, .02);

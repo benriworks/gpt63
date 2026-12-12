@@ -8,7 +8,8 @@
     { id: 'valley', title: '緑のローカル線', genre: 'Acoustic Chill', sky: '#529eb0', mix: { birds: 35, train: 16 } },
     { id: 'stars', title: '星降る湖', genre: 'Ambient', sky: '#0b1446', mix: { wind: 18 } },
     { id: 'snow', title: '雪あかりの里', genre: 'Dreamy Keys', sky: '#7768a2', mix: { wind: 22, cafe: 8 } },
-    { id: 'island', title: '真夏の灯台', genre: 'Chill Pop', sky: '#174cb3', mix: { waves: 43, birds: 15 } }
+    { id: 'island', title: '真夏の灯台', genre: 'Chill Pop', sky: '#174cb3', mix: { waves: 43, birds: 15 } },
+    { id: 'whale', title: '星くじらの夜', genre: 'Music Box', sky: '#111545', mix: { waves: 18 } }
   ];
   const layers = { waves: '波音', rain: '雨音', wind: '風', birds: '鳥の声', train: '電車', cafe: 'カフェ' };
   const paths = {
@@ -38,6 +39,11 @@
   document.querySelectorAll('[data-icon]').forEach(el => el.innerHTML = icon(el.dataset.icon));
   const audio = new RadioAudio();
   const view = new Scenery($('weather'));
+  const constellation = new Constellation($('constellation'));
+  const sky = $('sky-keys');
+  const secret = stations.findIndex(s => s.id === 'whale');
+  let unlocked = preference('secret') === true;
+  let pets = 0, petTimeout, hintTimeout;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   let selected = 0, playing = false, revision = 0;
   let toastTimeout, muted = false;
@@ -178,12 +184,21 @@
   const tiles = stations.map((s, index) => {
     const tile = document.createElement('button');
     tile.className = 'tile';
+    tile.hidden = index === secret && !unlocked;
     tile.innerHTML = `<img alt="" draggable="false"><span class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>${s.title}`;
     tile.querySelector('img').src = picture(s.id, true);
     tile.onclick = () => tune(index, true);
     $('channels').append(tile);
     return tile;
   });
+  $('channels').classList.toggle('unlocked', unlocked);
+  function unlock() {
+    if (unlocked) return;
+    unlocked = true;
+    tiles[secret].hidden = false;
+    $('channels').classList.add('unlocked');
+    preference('secret', true);
+  }
   function revealTile() {
     const rail = $('channels'), tile = tiles[selected];
     const box = tile.getBoundingClientRect(), parent = rail.getBoundingClientRect();
@@ -217,7 +232,24 @@
     image.decode().then(() => small.replaceWith(image)).catch(() => { /* retain the thumbnail */ });
   }
   function tune(index, start = false) {
-    selected = (index + stations.length) % stations.length;
+    const count = unlocked ? stations.length : secret;
+    const previous = selected;
+    selected = (index + count) % count;
+    if (previous !== selected) {
+      pets = 0;
+      clearTimeout(petTimeout);
+      clearTimeout(hintTimeout);
+      constellation.clear();
+      $('cat').replaceChildren();
+      $('cat').setAttribute('aria-label', '黒猫をなでる');
+      $('sky-hint').hidden = true;
+      document.body.classList.toggle('whale', selected === secret);
+      sky.hidden = selected !== secret;
+      if (selected === secret) {
+        $('sky-hint').hidden = false;
+        hintTimeout = setTimeout(() => { $('sky-hint').hidden = true; }, 5500);
+      }
+    }
     const s = stations[selected];
     $('station').textContent = s.title;
     $('genre').textContent = s.genre;
@@ -247,6 +279,7 @@
   function openFromURL() {
     const [id, settings] = location.hash.slice(1).split('/');
     const index = Math.max(0, stations.findIndex(station => station.id === id));
+    if (index === secret) unlock();
     if (settings && /^\d{1,3}(-\d{1,3}){5}$/.test(settings)) {
       const levels = settings.split('-');
       mixes[index] = Object.fromEntries(Object.keys(layers).map((key, i) => [key, level(levels[i])]));
@@ -385,14 +418,71 @@
   for (const event of ['pointermove', 'pointerdown', 'keydown']) {
     document.addEventListener(event, () => { if (immersive) showExit(); });
   }
+  // Affection opens the seventh station. The pips also hint at the next tap.
+  function visitWhale() {
+    tune(secret, true);
+    constellation.launch($('cat'));
+    const ticket = revision;
+    [0, .2, .4, .7, .9].forEach((pitch, i) => {
+      setTimeout(() => {
+        if (ticket === revision && selected === secret && playing) audio.chime(pitch);
+      }, 545 + i * 160);
+    });
+  }
   $('cat').onclick = () => {
-    const heart = document.createElement('span');
-    heart.className = 'purr';
-    heart.style.setProperty('--drift', (Math.random() * 220 - 110) + '%');
-    heart.innerHTML = '<svg viewBox="0 0 11 10" aria-hidden="true" shape-rendering="crispEdges"><path fill="#ff7178" d="M1 0h3v1h1v1h1V1h1V0h3v1h1v4h-1v1H9v1H8v1H7v1H6v1H5V9H4V8H3V7H2V6H1V5H0V1h1z"/><path fill="#ffe8bf" d="M1 2h1V1h2v1H2v2H1z"/></svg>';
-    $('cat').append(heart);
-    setTimeout(() => heart.remove(), 1300);
+    clearTimeout(petTimeout);
+    if (selected === secret) {
+      visitWhale();
+      return;
+    }
+    pets++;
+    const hearts = document.createElement('span');
+    hearts.className = 'purr';
+    hearts.setAttribute('aria-hidden', 'true');
+    hearts.innerHTML = [1, 2, 3].map(i =>
+      `<svg viewBox="0 0 11 10" shape-rendering="crispEdges" class="${i <= pets ? 'full' : ''}"><path d="M1 0h3v1h1v1h1V1h1V0h3v1h1v4h-1v1H9v1H8v1H7v1H6v1H5V9H4V8H3V7H2V6H1V5H0V1h1z"/><path fill="#ffe8bf" d="M1 2h1V1h2v1H2v2H1z"/></svg>`
+    ).join('');
+    if (pets === 3) {
+      unlock();
+      visitWhale();
+    }
+    $('cat').replaceChildren(hearts);
+    $('cat').setAttribute('aria-label', selected === secret ? '黒猫と星を奏でる' : '黒猫をなでる（ハート ' + pets + '/3）');
+    petTimeout = setTimeout(() => {
+      pets = 0;
+      hearts.remove();
+      if (selected !== secret) $('cat').setAttribute('aria-label', '黒猫をなでる');
+    }, selected === secret ? 1100 : 4800);
   };
+
+  // Horizontal position chooses the pitch. Dragging across the sky plays a scale.
+  let lastKey, lastTouch = 0;
+  async function playStar(x, y) {
+    if (selected !== secret) return;
+    $('sky-hint').hidden = true;
+    const pitch = Math.min(1, Math.max(0, x));
+    constellation.add(pitch, y);
+    if (!playing) await play();
+    if (selected === secret && playing) audio.chime(pitch);
+  }
+  function traceSky(e) {
+    const bounds = $('constellation').getBoundingClientRect();
+    const x = (e.clientX - bounds.left) / bounds.width;
+    const key = Math.round(x * 10);
+    if (e.type === 'pointermove' && (key === lastKey || e.timeStamp - lastTouch < 74)) return;
+    lastTouch = e.timeStamp;
+    lastKey = key;
+    playStar(x, (e.clientY - bounds.top) / bounds.height);
+  }
+  sky.onpointerdown = e => {
+    if (e.button !== 0) return;
+    sky.setPointerCapture(e.pointerId);
+    traceSky(e);
+  };
+  sky.onpointermove = e => {
+    if (sky.hasPointerCapture(e.pointerId)) traceSky(e);
+  };
+  sky.onclick = e => { if (e.detail === 0) playStar(.5, .28); };
   let pointerFocus = false;
   document.addEventListener('pointerdown', () => { pointerFocus = true; });
   document.addEventListener('keydown', e => {
@@ -404,6 +494,11 @@
       return;
     }
     if (e.target.tagName === 'INPUT') return;
+    if (selected === secret && /^[0-9]$/.test(e.key) && !e.repeat) {
+      const key = Number(e.key) || 10;
+      playStar((key - .5) / 10, .31 - .09 * Math.sin(key * 1.4));
+      return;
+    }
     if (e.code === 'Space' && (!e.target.closest('button') || immersive || (pointerFocus && !panel))) {
       e.preventDefault();
       if (!e.repeat) $('play').click();

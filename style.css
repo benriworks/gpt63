@@ -1,6 +1,6 @@
 @font-face {
   font-family: "Scene";
-  src: url("./assets/scene.woff") format("woff");
+  src: url("./assets/scene.woff?v=2") format("woff");
   font-display: swap;
 }
 :root {
@@ -84,22 +84,6 @@ span[data-icon] { display: inline-flex; }
   border-radius: 36%;
 }
 #cat:active { cursor: grabbing; transform: none; }
-.purr {
-  position: absolute;
-  pointer-events: none;
-  filter: drop-shadow(1px 2px #561f45);
-  width: clamp(18px, 1.65vw, 32px);
-  left: 29%;
-  top: -15%;
-  animation: heart 1.25s steps(18) both;
-}
-@keyframes heart {
-  0% { transform: scale(.35); }
-  20% { transform: scale(1.1) translate(-10%, -60%); }
-  70% { opacity: 1; }
-  100% { opacity: 0; transform: translate(var(--drift), -280%); }
-}
-
 /* Radio masthead */
 .top, .tools, h1, .player, .channel, .utilities, .volume-box, .transport, .heading, .foot {
   display: flex;
@@ -525,6 +509,130 @@ body.idle { cursor: none; }
   #sounds label.mobile-volume { display: grid; }
   #station { font-size: clamp(13px, 3vw, 20px); }
 }
+#cat::before {
+  content: "";
+  position: absolute;
+  width: clamp(11px, 1.05vw, 19px);
+  aspect-ratio: 1;
+  top: -10%;
+  left: 0;
+  background: #fff1b3;
+  clip-path: polygon(44% 0,56% 0,56% 28%,72% 28%,72% 44%,100% 44%,100% 56%,72% 56%,72% 72%,56% 72%,56% 100%,44% 100%,44% 72%,28% 72%,28% 56%,0 56%,0 44%,28% 44%,28% 28%,44% 28%);
+  animation: beckon 7s infinite;
+}
+#cat:not(:empty)::before, .whale #cat::before { display: none; }
+@keyframes beckon {
+  0%, 82%, 100% { transform: scale(0); opacity: 0; }
+  89% { transform: scale(1.1); opacity: 1; }
+  94% { transform: scale(.8); opacity: .7; }
+}
+.purr {
+  position: absolute;
+  pointer-events: none;
+  display: flex;
+  gap: 5px;
+  padding: 9px 12px;
+  border: 1px solid #ffffff43;
+  border-radius: 40px;
+  background: #180f32cf;
+  box-shadow: 0 3px 14px #28163840;
+  bottom: 111%;
+  left: 36%;
+  transform: translateX(-50%);
+  animation: heart .28s steps(6) both;
+}
+.purr svg { width: clamp(14px, 1.3vw, 23px); fill: #69617c; }
+.purr .full { fill: #ff7b8b; filter: drop-shadow(1px 2px #561f45); }
+@keyframes heart {
+  from { transform: translate(-50%, 8px) scale(.86); }
+  65% { transform: translate(-50%, -3px) scale(1.07); }
+}
+
+/* The seventh station transforms the sky into an instrument. */
+.whale { --accent: #83f5fa; }
+#constellation {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+#sky-keys {
+  position: absolute;
+  inset: 0 0 37%;
+  touch-action: none;
+  cursor: crosshair;
+  pointer-events: auto;
+}
+#sky-keys:active { transform: none; }
+#sky-keys:focus-visible { outline-offset: -6px; }
+#sky-hint {
+  position: absolute;
+  left: 50%;
+  top: 54%;
+  transform: translate(-50%, -50%);
+  color: white;
+  pointer-events: none;
+  text-align: center;
+  font-size: clamp(13px, 1.06vw, 17px);
+  letter-spacing: .08em;
+  white-space: nowrap;
+  padding: 10px 21px;
+  background: #101634c9;
+  border-radius: 24px;
+  border: 1px solid #80ffff88;
+  box-shadow: 0 0 24px #48ceef61;
+  animation: sky-hint 5.5s both;
+}
+@keyframes sky-hint {
+  0%, 15%, 100% { opacity: 0; }
+  26%, 90% { opacity: 1; }
+}
+.immersive #sky-keys { bottom: 0; }
+#channels.unlocked { grid-template-columns: repeat(7, 1fr); }
+#channels.unlocked .tile { white-space: nowrap; }
+@media (min-aspect-ratio: 17/10) and (min-height: 501px) {
+  .whale:not(.immersive) #art { top: 0; height: 93%; }
+}
+@media (max-width: 1120px) {
+  #channels.unlocked .tile { font-size: 12px; padding-inline: 7px; }
+}
+@media (max-width: 930px) and (min-width: 761px) {
+  #channels.unlocked .tile { padding-inline: 5px; font-size: 11px; }
+}
+@media (max-aspect-ratio: 1/1) {
+  .whale #art {
+    width: min(145vw, 141dvh);
+    height: min(78%, 103vw);
+    left: 56%;
+    top: 5%;
+    transform: translateX(-56%);
+  }
+  .whale .landscape::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(#111545 20%, var(--background) 54%);
+  }
+  .whale #pictures { mask-image: linear-gradient(transparent, #000 10%, #000 72%, transparent); }
+  .whale.immersive #art { top: 50%; transform: translate(-56%, -50%); }
+  #sky-hint { top: 49%; }
+  #sky-keys { bottom: 41%; }
+}
+@media (max-aspect-ratio: 3/5) {
+  .whale #art { top: 10%; height: max(102vw, 49dvh); }
+  #sky-hint { top: 55%; }
+}
+@media (max-height: 590px) {
+  #sky-hint { top: 25%; font-size: 12px; }
+  #channels.unlocked .tile { font-size: 10.5px; padding-inline: 5px; }
+}
+@media (max-height: 500px) and (min-aspect-ratio: 13/10) {
+  .whale:not(.immersive) #art { top: -2%; height: 91%; }
+  #sky-hint { top: 52%; padding: 6px 12px; }
+}
 @media (prefers-reduced-motion: reduce) {
+  #cat::before { display: none; }
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
